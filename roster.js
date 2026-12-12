@@ -25,7 +25,7 @@
   // ---------- 画面 ----------
 
   const FORMS = ["class", "two", "all", "list"];
-  const CHECKS = ["srKana", "srGender", "srStudentNo", "srGoogleId", "srDevice", "srByClass", "srNumberHeads"];
+  const CHECKS = ["srKana", "srGender", "srStudentNo", "srGoogleId", "srDevice", "srFamily", "srByClass", "srNumberHeads"];
   const INPUTS = ["srTitle", "srBlanks", "srCheckCount", "srExtraRows", "srOrder"];
 
   function loadPrefs() {
@@ -77,7 +77,7 @@
     return {
       form: p.form,
       title: p.srTitle.trim(),
-      kana: p.srKana, gender: p.srGender, studentNo: p.srStudentNo, googleId: p.srGoogleId, device: p.srDevice,
+      kana: p.srKana, gender: p.srGender, studentNo: p.srStudentNo, googleId: p.srGoogleId, device: p.srDevice, family: p.srFamily,
       byClass: p.srByClass, numberHeads: p.srNumberHeads,
       byGender: p.srOrder === "gender",
       blanks: p.srBlanks.split(/[、,，]/).map((x) => x.trim()).filter(Boolean),
@@ -122,6 +122,13 @@
     row.cells[col] = { v: v == null ? "" : String(v), s, cs: cs || 1, rs: rs || 1 };
   }
 
+  /** 「家庭で1枚の手紙」を渡す生徒(一番上の子。兄弟のいない生徒も)に○を付ける列 */
+  function familyColumn(opt) {
+    if (!opt.family) return [];
+    const top = window.Family.eldest(A.allStudents());
+    return [{ h: "配布", w: 4.5, s: "cellC", get: (s) => (top.has(s) ? "○" : "") }];
+  }
+
   /** 1クラス分のブロック(列の並び)。start 列目から書く。戻り値は使った列の数 */
   function classBlockColumns(opt, { kana, gender, checks }) {
     return [
@@ -129,6 +136,7 @@
       { h: "氏名", w: 15, s: "cellL", get: (s) => s.name },
       ...(kana ? [{ h: "ふりがな", w: 17, s: "cellL", get: (s) => s.kana || "" }] : []),
       ...(gender ? [{ h: "性別", w: 4.5, s: "cellC", get: (s) => s.gender || "" }] : []),
+      ...familyColumn(opt),
       ...Array.from({ length: checks }, (_, i) => ({ h: opt.numberHeads ? String(i + 1) : "", w: 4.2, s: "blank", get: () => "" })),
     ];
   }
@@ -229,6 +237,7 @@
         ...(opt.studentNo ? [{ h: "学籍番号", w: 11, s: "cellC", get: (s) => A.studentNoOf(s) }] : []),
         ...(opt.googleId ? [{ h: "Google ID", w: 28, s: "cellL", get: (s) => s.googleId || "" }] : []),
         ...(opt.device ? [{ h: "端末番号", w: 11, s: "cellC", get: (s) => s.deviceNo || "" }] : []),
+        ...familyColumn(opt),
         ...opt.blanks.map((b) => ({ h: b, w: 9, s: "blank", get: () => "" })),
       ];
       const rowCount = g.students.length;

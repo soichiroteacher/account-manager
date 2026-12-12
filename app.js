@@ -341,6 +341,16 @@
     if (statusFilter.value !== current) statusFilter.value = "enrolled";
   }
 
+  // 「家庭で1枚の手紙を渡す生徒」の絞り込み用。1人ずつ計算し直すと遅いので、一覧を描く間だけ覚えておく
+  let eldestCache = null;
+  function eldestOnList() {
+    if (!eldestCache) {
+      eldestCache = Family.eldest(students);
+      setTimeout(() => { eldestCache = null; });
+    }
+    return eldestCache;
+  }
+
   function matchesStatusFilter(student) {
     const filter = statusFilter.value;
     // 掲載の絞り込みは在籍中の生徒だけが対象(学年だよりなどに載るのは在籍生徒のため)
@@ -350,6 +360,8 @@
     switch (filter) {
       case "all": return true;
       case "left": return !isEnrolled(student);
+      case "siblings": return isEnrolled(student) && Family.siblingsOf(students, student).length > 0;
+      case "eldest": return isEnrolled(student) && eldestOnList().has(student);
       case "device-history": return deviceHistoryOf(student).length > 0;
       case "device-unassigned": return isEnrolled(student) && (!student.deviceNo || student.deviceStatus === "未配布");
       case "device-unreturned": return !isEnrolled(student) && Boolean(student.deviceNo) && student.deviceStatus !== "返却済";
@@ -462,6 +474,11 @@
         ? ` <span class="publication-badge" title="掲載不可: ${escapeHtml(ngLabels.join("・"))}${student.publicationNote ? "\nメモ: " + escapeHtml(student.publicationNote) : ""}">掲載不可あり</span>`
         : "";
 
+      const siblings = isEnrolled(student) ? Family.siblingsOf(students, student) : [];
+      const siblingBadge = siblings.length
+        ? ` <span class="sibling-badge" title="兄弟: ${escapeHtml(siblings.map((s) => `${fourDigitNumber(s)} ${s.name}`).join("、"))}">兄弟</span>`
+        : "";
+
       const otherServicesHtml = (student.otherServices || [])
         .map((svc) => `<span class="other-service-tag">${escapeHtml(svc.name)}</span>`)
         .join("");
@@ -472,7 +489,7 @@
       // data-copy は、コピーしたときに入れる文字(印などを入れないため。table-copy.js)
       tr.innerHTML = `
         ${numberCells.map((v) => `<td>${escapeHtml(v || "")}</td>`).join("")}
-        <td data-copy="${escapeHtml(student.name)}">${escapeHtml(student.name)}${statusBadge}${gaijiBadge}${publicationBadge}</td>
+        <td data-copy="${escapeHtml(student.name)}">${escapeHtml(student.name)}${statusBadge}${gaijiBadge}${publicationBadge}${siblingBadge}</td>
         <td>${escapeHtml(katakana ? toKatakana(student.kana) : student.kana || "")}</td>
         <td>${escapeHtml(student.gender || "")}</td>
         <td>${escapeHtml(student.googleId || "")}</td>
@@ -680,6 +697,9 @@
     refreshStatusFields();
     renderDeviceHistory(student);
     renderReissueHistory(student);
+    siblingIds = Family.siblingsOf(students, student).map((s) => s.id);
+    siblingSearch.value = "";
+    renderSiblings();
 
     updateNameGaijiWarning();
     googlePasswordRevealed = false;
@@ -689,6 +709,51 @@
     refreshStudentNoField();
     if (editMode) fieldName.focus();
   }
+
+  // ---------- 兄弟(family.js) ----------
+  // 画面で選んでいる兄弟の id。「保存」を押したときに反映する
+  let siblingIds = [];
+  const siblingList = document.getElementById("siblingList");
+  const siblingSearch = document.getElementById("siblingSearch");
+  const siblingLabel = (s) => `${fourDigitNumber(s) || s.className} ${s.name}`;
+
+  function renderSiblings() {
+    const list = siblingIds.map((id) => students.find((s) => s.id === id)).filter(Boolean);
+    siblingList.innerHTML = list.length
+      ? list.map((s) => `<li>${escapeHtml(siblingLabel(s))} <button type="button" class="btn btn-small edit-only" data-sibling="${escapeHtml(s.id)}">外す</button></li>`).join("")
+      : "<li>(登録なし)</li>";
+    document.getElementById("siblingOptions").innerHTML = students
+      .filter((s) => isEnrolled(s) && s.id !== fieldId.value && !siblingIds.includes(s.id))
+      .map((s) => `<option value="${escapeHtml(siblingLabel(s))}"></option>`).join("");
+  }
+
+  siblingList.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-sibling]");
+    if (!btn) return;
+    siblingIds = siblingIds.filter((id) => id !== btn.dataset.sibling);
+    renderSiblings();
+  });
+
+  function addSibling() {
+    const text = siblingSearch.value.trim();
+    if (!text) return;
+    const found = students.filter((s) => isEnrolled(s) && s.id !== fieldId.value && !siblingIds.includes(s.id)
+      && (siblingLabel(s) === text || fourDigitNumber(s) === text || s.name === text));
+    if (found.length !== 1) {
+      alert(found.length ? "同じ氏名の生徒が何人かいます。出てくる候補から、学籍番号の付いたものを選んでください。" : `「${text}」にあてはまる在籍中の生徒が見つかりません。出てくる候補から選ぶか、学籍番号(4桁)を入れてください。`);
+      return;
+    }
+    // その生徒にもう兄弟がいれば、いっしょに足す
+    siblingIds.push(found[0].id, ...Family.siblingsOf(students, found[0]).map((s) => s.id).filter((id) => id !== fieldId.value && !siblingIds.includes(id)));
+    siblingSearch.value = "";
+    renderSiblings();
+  }
+  document.getElementById("btnAddSibling").addEventListener("click", addSibling);
+  siblingSearch.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault(); // Enter で生徒の保存までしてしまわないように
+    addSibling();
+  });
 
   /** 学籍番号の欄を、入力中のクラス・出席番号に合わせる。4桁で作れないクラスのときだけ、手で入れられるようにする */
   function refreshStudentNoField() {
@@ -858,6 +923,7 @@
     } else {
       students.push(studentData);
     }
+    if (isEnrolled(studentData)) Family.setSiblings(students, existing || studentData, siblingIds);
 
     saveStudents();
     renderTable();
@@ -908,6 +974,7 @@
     { key: "deviceSerial", header: "シリアル番号" },
     { key: "deviceStatus", header: "端末状態", parse: (v) => (DEVICE_STATUSES.includes(v) ? v : "") },
     { key: "publicationNote", header: "掲載メモ" },
+    { key: "familyId", header: "家庭番号" },  // 兄弟は同じ番号(family.js。2026-12-12)
     { key: "note", header: "備考" },
   ];
 
@@ -1024,6 +1091,7 @@
       ["・生徒管理番号は、アプリが自動で付ける、卒業まで変わらない番号です。新しい生徒は空欄のままにしてください。"],
       ["・学籍番号は年・組・番号の4桁(例: 1203)です。クラスと出席番号を入れれば、空欄でもアプリが作ります。"],
       ["・クラス替えのときは、「Excel書き出し」のファイルを使い、生徒管理番号を入れたまま新しいクラス・出席番号を入力して読み込むと、まとめて変更できます。"],
+      ["・家庭番号は、兄弟の生徒に同じ番号(例: K001)を入れると、兄弟としてつながります。空欄でもかまいません。"],
       ["・その他のサービスは「サービス名 - 項目名」の形式の見出しで列を追加できます。例: 英会話 - ID、英会話 - URL"],
       ["・在籍状況は「在籍」「転出」「卒業」のいずれかです(空欄は在籍として扱います)。異動日は 2026/3/31 のように入力します。"],
       ["・端末状態は「使用中」「未配布」「返却済」のいずれかです。故障・修理・交換の記録は、アプリの編集画面で入力します(「書き出しのみ」の列は読み込みません)。"],
@@ -1156,6 +1224,11 @@
       skipped = pendingImport.length - valid.length;
       valid.forEach(StudentNumber.fillSeat);
       StudentNumber.inheritNumbers(students, valid);
+      // 家庭番号の列がないファイルで置き換えても、兄弟のつながりが消えないように引き継ぐ
+      if (!valid.some((s) => s.familyId)) {
+        const family = new Map(students.filter((s) => s.manageNo && s.familyId).map((s) => [s.manageNo, s.familyId]));
+        for (const s of valid) if (family.has(s.manageNo)) s.familyId = family.get(s.manageNo);
+      }
       students = valid;
       added = valid.length;
     } else {
@@ -3510,8 +3583,13 @@
     downloadBlob,
     /** 生徒の一覧に今表示している生徒(クラス・出席番号の順)。生徒名簿(roster.js)が使う */
     filteredStudents: () => sortedFiltered(),
-    /** ここから下は、新旧学籍番号の対応表(renumber.js)が使う */
+    /** ここから下は、項目を選んで書き出し(renumber.js)と兄弟・家庭数(family-view.js)が使う */
     allStudents: () => students,
+    /** 生徒を変えたあとに呼ぶ(保存と一覧の描き直し) */
+    saveStudents: () => { saveStudents(); renderTable(); },
+    serviceColumns: () => collectServiceColumns(),
+    isPasswordLabel,
+    toKatakana,
     dataYear: () => mainYear || fiscalYear(),
     /** その年度のファイルの生徒。フォルダを選んでいればそこから、選んでいなければ <script src> で読む。なければ null */
     readYearStudents: async (year) => {

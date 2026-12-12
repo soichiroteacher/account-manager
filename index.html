@@ -64,7 +64,7 @@
         <button id="btnImportExcel" class="menu-item edit-only">Excel読み込み<small>Excelの名簿を取り込みます(追加・更新/置き換え)</small></button>
         <button id="btnExcelTemplate" class="menu-item edit-only">Excelテンプレート<small>名簿を入力するための空のExcelファイル</small></button>
         <button id="btnStudentRoster" class="menu-item">生徒名簿(印刷・Excel)<small>クラス名簿(チェック欄つき)・全クラス一覧などを印刷・Excel にします</small></button>
-        <button id="btnRenumber" class="menu-item">新旧学籍番号の対応表<small>年度更新・クラス替えの前と後の番号を並べます(ミライシードなどの年度更新に)</small></button>
+        <button id="btnRenumber" class="menu-item">項目を選んで書き出し<small>項目と順番を選んで Excel・コピー。旧学籍番号も出せます(ほかのサービスの年度更新に)</small></button>
         <button id="btnGoogleCsv" class="menu-item">Google管理コンソール用CSV<small>アカウントの一括登録に使うファイル</small></button>
       </div>
     </details>
@@ -86,6 +86,7 @@
       </div>
     </details>
 
+    <button id="btnFamily" class="btn student-only">兄弟・家庭数</button>
     <button id="btnSettings" class="btn">設定</button>
     <button id="btnHelp" class="btn">使い方</button>
   </div>
@@ -131,6 +132,8 @@
       <option value="enrolled">在籍中の生徒</option>
       <option value="left">転出・卒業した生徒</option>
       <option value="all">すべての生徒</option>
+      <option value="siblings">兄弟がいる生徒</option>
+      <option value="eldest">家庭で1枚の手紙を渡す生徒(一番上の子)</option>
       <option value="device-history">端末: 故障・修理・交換の記録がある生徒</option>
       <option value="device-unassigned">端末: 未配布の在籍生徒</option>
       <option value="device-unreturned">端末: 転出・卒業で未返却</option>
@@ -297,6 +300,16 @@
       </fieldset>
 
       <fieldset>
+        <legend>兄弟(この学校に在籍している兄弟姉妹)</legend>
+        <ul id="siblingList" class="sibling-list"></ul>
+        <div class="sibling-add edit-only">
+          <input type="text" id="siblingSearch" list="siblingOptions" placeholder="氏名か学籍番号で探す" aria-label="兄弟を探す" autocomplete="off">
+          <datalist id="siblingOptions"></datalist>
+          <button type="button" id="btnAddSibling" class="btn btn-small">兄弟に足す</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
         <legend>備考</legend>
         <textarea id="fieldNote" rows="3" placeholder="その他、引き継いでおきたいこと"></textarea>
       </fieldset>
@@ -374,33 +387,63 @@
   </div>
 </div>
 
-<!-- 新旧学籍番号の対応表(renumber.js) -->
+<!-- 項目を選んで書き出し(renumber.js) -->
 <div id="renumberModal" class="modal-overlay" hidden>
   <div class="modal rn-modal">
-    <h2>新旧学籍番号の対応表</h2>
-    <p class="modal-help">前の名簿と今の名簿を比べて、生徒ごとに前の学籍番号と新しい学籍番号を並べます。ミライシードなど、ほかのサービスの年度更新で使えます。パスワードは載りません。</p>
-    <p id="rnMessage" role="status"></p>
+    <h2>項目を選んで書き出し</h2>
+    <p class="modal-help">載せる項目と順番、見出しの文字を選んで、Excel に書き出したりコピーしたりできます。「旧学籍番号」を載せると、年度更新の前と後の番号の対応表になります。</p>
+    <div class="rn-controls">
+      <label class="inline-label">学年・クラス <select id="rnClass"></select></label>
+      <label class="inline-label">載せる生徒
+        <select id="rnKind"><option value="now">今いる生徒</option><option value="在校">前からいる生徒(進級・クラス替え)</option><option value="新しく入った">新しく入った生徒(新入生・転入)</option><option value="卒業">卒業した生徒</option><option value="転出など">転出などの生徒</option><option value="all">全員(卒業・転出も)</option></select></label>
+      <label class="inline-label">並び順
+        <select id="rnOrder"><option value="new">今の番号の順</option><option value="old">旧番号の順</option></select></label>
+    </div>
     <div class="rn-controls">
       <button type="button" id="btnRnPick" class="btn btn-small">前の名簿を選ぶ(前の年度のファイル・バックアップ)</button>
       <span id="rnSource" class="copy-hint"></span>
     </div>
+    <p id="rnMessage" role="status"></p>
     <input type="file" id="rnFile" accept=".js,.json,.dat" hidden>
-    <div id="rnResult" hidden>
-      <div class="rn-controls">
-        <label class="inline-label">番号の出し方
-          <select id="rnStyle"><option value="four">4桁(1203)</option><option value="split">年・組・番号に分ける</option></select></label>
-        <label class="inline-label">載せる生徒
-          <select id="rnKind"><option value="all">全員</option><option value="在校">在校(進級・クラス替え)</option><option value="新しく入った">新しく入った(新入生・転入)</option><option value="卒業">卒業</option><option value="転出など">転出など</option></select></label>
-        <label class="inline-label">並び順
-          <select id="rnOrder"><option value="new">新しい番号の順</option><option value="old">前の番号の順</option></select></label>
-        <button type="button" id="btnRnExcel" class="btn btn-primary">Excelで書き出す</button>
-      </div>
-      <p id="rnWarning" class="field-warning" hidden>在校の生徒の番号が、前の名簿と全員同じです。先に「年度更新」やクラス替えをするか、その前のバックアップを選んでください。</p>
-      <p id="rnCount"></p>
-      <div class="table-wrap scroll-x"><table id="rnTable" class="student-table copy-table"></table></div>
-      <p class="copy-hint">表はドラッグで選び、Ctrl+C でコピーできます(見出しを押すと列全体)。</p>
+    <div class="rn-picker">
+      <fieldset>
+        <legend>載せる項目(上から順に、左の列になります)</legend>
+        <ol id="rnChosen" class="rn-chosen"></ol>
+        <button type="button" id="btnRnReset" class="btn btn-small">初めの並びに戻す</button>
+      </fieldset>
+      <fieldset>
+        <legend>足せる項目(押すと、一番下に足します)</legend>
+        <div id="rnAvailable" class="rn-available"></div>
+      </fieldset>
     </div>
+    <div class="rn-controls">
+      <button type="button" id="btnRnExcel" class="btn btn-primary">Excelで書き出す</button>
+      <label class="check-row"><input type="checkbox" id="rnHeadRow" checked> 見出しの行を入れる</label>
+      <span id="rnCount"></span>
+    </div>
+    <p id="rnWarning" class="field-warning" hidden>前からいる生徒の番号が、前の名簿と全員同じです。先に「年度更新」やクラス替えをするか、その前のバックアップを選んでください。</p>
+    <div class="table-wrap scroll-x"><table id="rnTable" class="student-table copy-table"></table></div>
+    <p class="copy-hint">表はドラッグで選び、Ctrl+C でコピーできます(見出しを押すと列全体)。</p>
     <div class="modal-actions"><button type="button" id="btnRnClose" class="btn">閉じる</button></div>
+  </div>
+</div>
+
+<!-- 兄弟・家庭数(family-view.js) -->
+<div id="familyModal" class="modal-overlay" hidden>
+  <div class="modal modal-wide">
+    <h2>兄弟・家庭数</h2>
+    <p class="modal-help">家庭で1枚の手紙は、<strong>一番上の子</strong>に渡す数え方です。在籍中の生徒だけを数えます(兄弟の登録がない生徒は、1人で1家庭)。</p>
+    <div class="table-wrap"><table id="familyCountTable" class="student-table copy-table"></table></div>
+    <p class="copy-hint">「全校で配る枚数」は学校全体への手紙、「学年だけで配る枚数」はその学年だけへの手紙の枚数です。表はドラッグで選んでコピーできます。</p>
+    <button type="button" id="btnFamilyExcel" class="btn">Excelで書き出す(家庭数と兄弟の一覧)</button>
+    <h3>登録してある兄弟(<span id="familyGroupCount"></span>)</h3>
+    <ul id="familyGroups" class="family-list"></ul>
+    <div class="edit-only">
+      <h3>兄弟の候補(同じ名字の生徒)</h3>
+      <p class="modal-help">同じ名字というだけの候補です。家庭の情報を確かめて、兄弟だけにチェックを入れてください。名字の違う兄弟は、生徒の編集画面の「兄弟」で登録します。</p>
+      <ul id="familyCandidates" class="family-list"></ul>
+    </div>
+    <div class="modal-actions"><button type="button" id="btnFamilyClose" class="btn">閉じる</button></div>
   </div>
 </div>
 
@@ -515,7 +558,7 @@
       <ul class="modal-notes">
         <li>クラス替え: 「Excel・CSV」メニューの「Excel書き出し」で書き出したファイルの「クラス」「出席番号」を新しいものに書き換え、「Excel読み込み」→「追加・更新」で取り込みます(生徒管理番号で同じ生徒を見分けるので、その列は消さないでください)。</li>
         <li>新入生: 「Excel・CSV」メニューの「Excelテンプレート」に入力して「Excel読み込み」→「追加・更新」で取り込みます。</li>
-        <li>ほかのサービス(ミライシードなど)の年度更新: クラス替えと新入生の登録が終わったら、「Excel・CSV」メニューの「新旧学籍番号の対応表」で、前の番号と新しい番号を並べた表を出せます。</li>
+        <li>ほかのサービス(ミライシードなど)の年度更新: クラス替えと新入生の登録が終わったら、「Excel・CSV」メニューの「項目を選んで書き出し」で、前の番号(旧学籍番号)と新しい番号を並べた表を出せます。</li>
         <li>卒業生: 一覧の表示を「転出・卒業した生徒」に切り替えると確認できます(Googleアカウントの停止などに使えます)。</li>
         <li>端末の回収: 表示を「端末: 転出・卒業で未返却」にすると、返却がまだの生徒を確認できます。</li>
       </ul>
@@ -554,6 +597,7 @@
       <label class="check-row" data-forms="list"><input type="checkbox" id="srStudentNo"> 学籍番号</label>
       <label class="check-row" data-forms="list"><input type="checkbox" id="srGoogleId"> Google ID</label>
       <label class="check-row" data-forms="list"><input type="checkbox" id="srDevice"> 端末番号</label>
+      <label class="check-row" data-forms="class two list"><input type="checkbox" id="srFamily"> 配布の○(家庭で1枚の手紙を渡す、一番上の子)</label>
     </fieldset>
     <label data-forms="class two">チェック欄の列の数 <input type="number" id="srCheckCount" min="0" max="40" value="15"></label>
     <label class="check-row" data-forms="class two"><input type="checkbox" id="srNumberHeads" checked> チェック欄の見出しに 1, 2, 3 … の番号を入れる(外すと空欄。手書きで見出しを書けます)</label>
@@ -817,6 +861,8 @@
       <a href="#help-org">役割分担</a>
       <a href="#help-student">生徒の登録</a>
       <a href="#help-copy">一覧のコピー</a>
+      <a href="#help-export">項目を選んで書き出し</a>
+      <a href="#help-family">兄弟と家庭数</a>
       <a href="#help-sheet">アカウントシート</a>
       <a href="#help-excel">Excelでまとめて登録</a>
       <a href="#help-password">パスワード</a>
@@ -908,6 +954,27 @@
         <li>「ふりがなの出し方」を<strong>「カタカナ」</strong>にすると、ふりがなの列がカタカナになり、そのままコピーできます(登録されているふりがなは変わりません)。</li>
         <li>パスワードもコピーしたいときは、「初期パスワードの列を出す」にチェックを入れます(確認が出ます。画面では伏せ字で、貼り付けると本当のパスワードが入ります)。</li>
         <li>職員の一覧と、役割分担の表(閲覧のみのとき)も、同じようにコピーできます。</li>
+      </ul>
+    </section>
+
+    <section id="help-export">
+      <h3>項目を選んで書き出し</h3>
+      <ul>
+        <li>「Excel・CSV ▼」→「項目を選んで書き出し」で、載せる項目・順番・見出しの文字をその都度選んで、Excel に書き出したりコピーしたりできます。ほかのサービスに取り込むファイルを作るときに使います。</li>
+        <li>「足せる項目」を押すと載り、「上へ」「下へ」で順番を変え、「外す」で除きます。見出しの文字は、その場で書きかえられます。選んだ並びは、このブラウザに残ります。</li>
+        <li>学籍番号は、4桁(学籍番号)と、年・組・番号に分けた形のどちらも選べます。「旧」の付く項目は、前の年度の番号です。</li>
+        <li>パスワードの項目は、足すときに確認が出ます。次に開いたときは外れています。</li>
+      </ul>
+    </section>
+
+    <section id="help-family">
+      <h3>兄弟と家庭数</h3>
+      <ul>
+        <li>兄弟は、生徒の編集画面の「兄弟」で、氏名か学籍番号を選んで「兄弟に足す」を押し、「保存」で登録します。片方の生徒で登録すれば、もう片方にも入ります。</li>
+        <li>上の「兄弟・家庭数」を押すと、クラスごとの<strong>人数と家庭数</strong>、登録してある兄弟が見られます。編集中は、同じ名字の生徒の候補からまとめて登録できます。</li>
+        <li>家庭で1枚の手紙は、<strong>一番上の子</strong>に渡す数え方です。双子などで同じ学年のときは、組・番号の小さい生徒が代表になります。</li>
+        <li>渡す生徒は、「生徒名簿(印刷・Excel)」の「配布の○」で名簿に印を付けられます。一覧の上の切り替えで「家庭で1枚の手紙を渡す生徒」だけにすることもできます。</li>
+        <li>卒業・転出した生徒は数えません。年度更新をすると、次に上の子が自動で代表になります。新入生を登録したら、新しい兄弟がいないか候補を確かめてください。</li>
       </ul>
     </section>
 
@@ -1012,14 +1079,7 @@
         <li>「まとめて処理 ▼」→「年度更新」で、最上学年を卒業にし、ほかの学年を1つ上げます(例: 1年2組 → 2年2組)。</li>
         <li>クラス替えは、「Excel書き出し」したファイルのクラスと出席番号を書き換えて、「Excel読み込み」→「追加・更新」で取り込みます(生徒管理番号で同じ生徒を見分けるので、その列は消さないでください)。</li>
         <li>新入生は、「Excelテンプレート」に入力して取り込みます(生徒管理番号は空欄のまま。自動で付きます)。<strong>必ず、年度更新のあとに</strong>取り込んでください。</li>
-        <li>ミライシードなど、ほかのサービスの年度更新には、「Excel・CSV ▼」→<strong>「新旧学籍番号の対応表」</strong>を使います。前の年度の番号と新しい番号を生徒ごとに並べた表で、コピーや Excel への書き出しができます。「在校」「新しく入った」「卒業」「転出など」に分けて出せます。年度の途中のクラス替えでは、「前の名簿を選ぶ」で、クラス替えの前のバックアップを選びます。
-      </ol>
-    </section>
-
-    <section id="help-gaiji">
-      <h3>外字(「外字あり」の印)</h3>
-      <ul>
-        <li>氏名に、学校のPCで独自に登録した外字が入っていると「外字あり」と表示されます。</li>
+        <li>ミライシードなど、ほかのサービスの年度更新には、「Excel・CSV ▼」→<strong>「項目を選んで書き出し」</strong>を使います。前の年度のファイルを自動で探して比べるので、「旧学籍番号」と「学籍番号」を並べて出せます。年度の途中のクラス替えでは、「前の名簿を選ぶ」で、クラス替えの前のバックアップを選びます。</li>
         <li>外字は、登録していないPCや印刷で「□」になることがあります。できるだけ通常の漢字(例: 髙・﨑・𠮷)に直してください。</li>
       </ul>
     </section>
@@ -1086,10 +1146,12 @@
 <script src="crypto.js"></script>
 <script src="sample-data.js"></script>
 <script src="student-number.js"></script>
+<script src="family.js"></script>
 <script src="app.js"></script>
 <script src="staff.js"></script>
 <script src="roster.js"></script>
 <script src="renumber.js"></script>
+<script src="family-view.js"></script>
 <script src="guide.js"></script>
 <script src="table-scroll.js"></script>
 <script src="table-copy.js"></script>
