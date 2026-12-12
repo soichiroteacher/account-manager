@@ -235,7 +235,7 @@
     $("staffTableBody").innerHTML = list.map((s) => `
       <tr${s.status !== "在職" ? ' class="row-inactive"' : ""}>
         <td>${esc(s.staffNo)}</td>
-        <td>${esc(s.name)}${s.status !== "在職" ? ` <span class="status-badge">${esc(s.status)}</span>` : ""}</td>
+        <td data-copy="${esc(s.name)}">${esc(s.name)}${s.status !== "在職" ? ` <span class="status-badge">${esc(s.status)}</span>` : ""}</td>
         <td>${esc(s.jobType)}</td>
         <td>${esc(s.googleId)}</td>
         <td>${esc(s.deviceNo)}</td>
@@ -981,9 +981,9 @@
 
   function deptTableHtml(nodes) {
     const rows = walk(nodes).map(({ node, depth }) => `<tr data-node-id="${node.id}">
-        <td style="padding-left:${10 + depth * 22}px">${depth ? "└ " : ""}${esc(node.name)}</td>
+        <td data-copy="${esc(node.name)}" style="padding-left:${10 + depth * 22}px">${depth ? "└ " : ""}${esc(node.name)}</td>
         <td>${node.members.map((m) => esc(m.role ? `${m.role}: ${memberName(m)}` : memberName(m))).join("、")}</td></tr>`).join("");
-    return `<table class="doc-table org-table"><thead><tr><th>部署・係</th><th>担当者</th></tr></thead><tbody>${rows}</tbody></table>`;
+    return `<table class="doc-table org-table copy-table"><thead><tr><th>部署・係</th><th>担当者</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
   function personTableHtml(year) {
@@ -1003,7 +1003,7 @@
     }
     const rows = [...list, ...extra].map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.jobType)}</td>
         <td>${esc(describeAssignments(assignmentsOf(s, year)))}</td></tr>`).join("");
-    return `<table class="doc-table org-table"><thead><tr><th>氏名</th><th>職名</th><th>担当</th></tr></thead><tbody>${rows}</tbody></table>`;
+    return `<table class="doc-table org-table copy-table"><thead><tr><th>氏名</th><th>職名</th><th>担当</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
   function renderOrg() {

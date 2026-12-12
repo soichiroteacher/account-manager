@@ -1371,3 +1371,26 @@ ul.modal-help { padding-left: 1.4em; margin: 6px 0; }
 .rp-table .rp-cellCT, .rp-table .rp-cellLT, .rp-table .rp-blankT { border: 1px solid #000; }
 .rp-table .rp-cellC, .rp-table .rp-cellCT { text-align: center; }
 .rp-table .rp-cellCT, .rp-table .rp-cellLT, .rp-table .rp-blankT { border-top: 2px solid #000; }
+
+/* ===== 一覧を選んでコピー(table-copy.js) ===== */
+.copy-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0 0 12px; font-size: 0.92rem; }
+.copy-options select { font-size: inherit; padding: 6px 8px; }
+.copy-hint { color: var(--color-text-muted); }
+.copy-table td { cursor: cell; }
+.copy-table td.row-actions { cursor: default; }
+.copy-table thead th:not([data-nocopy]) { cursor: pointer; user-select: none; }
+body.edit-mode .copy-table tr[data-node-id] td { cursor: pointer; }
+/* 左に固定した氏名の列・マウスを乗せた行の色より優先する */
+.copy-table tbody tr td.cell-selected { background: #cfe0fd !important; }
+.copy-bar {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 40;
+  display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 20px); padding: 10px 16px;
+  background: #fff; border: 2px solid var(--color-primary); border-radius: 10px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+.copy-bar.dragging { pointer-events: none; opacity: 0.6; }
+.copy-bar button { white-space: nowrap; }
+/* 生徒の一覧は列が多いので、広い画面では幅を広く使う */
+#studentView { max-width: 1500px; }
+@media print {
+  .copy-table tbody tr td.cell-selected { background: none !important; }
+}

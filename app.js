@@ -383,8 +383,51 @@
     return ` <span class="status-badge history-badge" title="${escapeHtml(title)}">記録${history.length}件</span>`;
   }
 
+  // 学籍番号の出し方(登録のまま/年・組・番号に分ける)。この先生のブラウザに覚えておく
+  const NUMBER_STYLE_KEY = "accountManager.numberStyle";
+  const numberStyle = document.getElementById("numberStyle");
+  const showPasswordColumn = document.getElementById("showPasswordColumn");
+  try { if (localStorage.getItem(NUMBER_STYLE_KEY) === "split") numberStyle.value = "split"; } catch (e) { /* 覚えられなくても使える */ }
+  showPasswordColumn.checked = false; // 開き直したときは、いつも出さない
+
+  numberStyle.addEventListener("change", () => {
+    try { localStorage.setItem(NUMBER_STYLE_KEY, numberStyle.value); } catch (e) { /* 覚えられなくても使える */ }
+    renderTable();
+  });
+  showPasswordColumn.addEventListener("change", () => {
+    if (showPasswordColumn.checked && !confirm("一覧に「初期パスワード」の列を出しますか?\n\n画面では伏せ字ですが、この列を選んでコピーすると、本当のパスワードが貼り付けられます。貼り付けたファイルの置き場所に気をつけてください。")) {
+      showPasswordColumn.checked = false;
+      return;
+    }
+    renderTable();
+  });
+
+  /**
+   * 年・組・番号に分ける。クラスと出席番号から作り、入っていないときだけ4桁の学籍番号(1年2組3番 = 1203)から補う。
+   * 「1年2組」の形でないクラス(学年のない学級など)は、組にクラス名をそのまま入れる。
+   */
+  function splitNumber(student) {
+    const className = String(student.className || "").normalize("NFKC").trim();
+    const four = String(student.studentNo || "").normalize("NFKC").match(/^([1-9])(\d)(\d{2})$/);
+    const m = className.match(/^(\d+)\s*(?:年|-|の)\s*(.+?)\s*組?$/);
+    const plain = (v) => String(v || "").normalize("NFKC").trim().replace(/^0+(?=\d)/, "");
+    return {
+      year: m ? m[1] : !className && four ? four[1] : "",
+      group: m ? m[2] : className || (four ? four[2] : ""),
+      number: plain(student.number) || (four ? plain(four[3]) : ""),
+    };
+  }
+
   function renderTable() {
     renderGaijiStatus();
+    const split = numberStyle.value === "split";
+    const withPassword = showPasswordColumn.checked;
+    // コピーしやすいよう、学籍番号・氏名・ふりがな・性別を隣どうしに並べる。
+    // 氏名は、どちらの出し方でも左から4列目にする(style.css で左に固定しているため)
+    document.getElementById("studentTableHead").innerHTML =
+      [...(split ? ["年", "組", "番号"] : ["クラス", "出席番号", "学籍番号"]), "氏名", "ふりがな", "性別", "Google ID",
+        ...(withPassword ? ["初期パスワード"] : []), "端末", "その他サービス"]
+        .map((h) => `<th>${h}</th>`).join("") + "<th data-nocopy>操作</th>";
     const list = sortedFiltered();
     tableBody.innerHTML = "";
     emptyMessage.hidden = list.length > 0;
@@ -411,14 +454,19 @@
         .map((svc) => `<span class="other-service-tag">${escapeHtml(svc.name)}</span>`)
         .join("");
 
+      const n = split ? splitNumber(student) : null;
+      const numberCells = split ? [n.year, n.group, n.number] : [student.className, student.number, student.studentNo];
+
+      // data-copy は、コピーしたときに入れる文字(印などを入れないため。table-copy.js)
       tr.innerHTML = `
-        <td>${escapeHtml(student.className)}</td>
-        <td>${escapeHtml(student.number)}</td>
-        <td>${escapeHtml(student.studentNo || "")}</td>
-        <td>${escapeHtml(student.name)}${statusBadge}${gaijiBadge}${publicationBadge}</td>
+        ${numberCells.map((v) => `<td>${escapeHtml(v || "")}</td>`).join("")}
+        <td data-copy="${escapeHtml(student.name)}">${escapeHtml(student.name)}${statusBadge}${gaijiBadge}${publicationBadge}</td>
+        <td>${escapeHtml(student.kana || "")}</td>
+        <td>${escapeHtml(student.gender || "")}</td>
         <td>${escapeHtml(student.googleId || "")}</td>
-        <td>${escapeHtml(student.deviceNo || "")}${deviceLabel(student) ? ` <span class="status-badge">${escapeHtml(deviceLabel(student))}</span>` : ""}${deviceHistoryBadge(student)}</td>
-        <td class="services-cell">${otherServicesHtml}</td>
+        ${withPassword ? `<td data-copy="${escapeHtml(student.googlePassword || "")}">${student.googlePassword ? SECRET_MASK : ""}</td>` : ""}
+        <td data-copy="${escapeHtml(student.deviceNo || "")}">${escapeHtml(student.deviceNo || "")}${deviceLabel(student) ? ` <span class="status-badge">${escapeHtml(deviceLabel(student))}</span>` : ""}${deviceHistoryBadge(student)}</td>
+        <td class="services-cell" data-copy="${escapeHtml((student.otherServices || []).map((svc) => svc.name).join("、"))}">${otherServicesHtml}</td>
         <td class="row-actions">
           <button class="btn btn-small" data-action="edit" data-id="${student.id}">${editMode ? "編集" : "詳細"}</button>
           <button class="btn btn-small" data-action="sheet" data-id="${student.id}">シート印刷</button>

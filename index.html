@@ -139,21 +139,21 @@
     <input type="text" id="searchBox" placeholder="氏名・ふりがな・クラス・出席番号・学籍番号・IDで検索">
     <span id="listCount" class="list-count"></span>
   </section>
+  <div class="copy-options">
+    <label class="inline-label">学籍番号の出し方
+      <select id="numberStyle">
+        <option value="asis">登録のまま(4桁の番号など)</option>
+        <option value="split">年・組・番号に分ける</option>
+      </select>
+    </label>
+    <label class="inline-label"><input type="checkbox" id="showPasswordColumn"> 初期パスワードの列を出す</label>
+    <span class="copy-hint">表をドラッグで選び、Ctrl+C でコピーして Excel などに貼り付けられます(見出しを押すと列全体)</span>
+  </div>
 
   <div class="table-wrap scroll-x">
-  <table id="studentTable" class="student-table">
-    <thead>
-      <tr>
-        <th>クラス</th>
-        <th>出席番号</th>
-        <th>学籍番号</th>
-        <th>氏名</th>
-        <th>Google ID</th>
-        <th>端末</th>
-        <th>その他サービス</th>
-        <th>操作</th>
-      </tr>
-    </thead>
+  <table id="studentTable" class="student-table copy-table">
+    <!-- 見出しは app.js の renderTable が作る(学籍番号の出し方で列が変わるため) -->
+    <thead><tr id="studentTableHead"></tr></thead>
     <tbody id="studentTableBody"></tbody>
   </table>
   </div>
@@ -181,9 +181,9 @@
     <span id="staffCount" class="list-count"></span>
   </section>
   <div class="table-wrap scroll-x">
-  <table id="staffTable" class="student-table">
+  <table id="staffTable" class="student-table copy-table">
     <thead>
-      <tr><th>職員番号</th><th>氏名</th><th>職名</th><th>Google ID</th><th>端末</th><th id="staffAssignHeader">担当</th><th>操作</th></tr>
+      <tr><th>職員番号</th><th>氏名</th><th>職名</th><th>Google ID</th><th>端末</th><th id="staffAssignHeader">担当</th><th data-nocopy>操作</th></tr>
     </thead>
     <tbody id="staffTableBody"></tbody>
   </table>
@@ -777,6 +777,7 @@
       <a href="#help-staff">職員</a>
       <a href="#help-org">役割分担</a>
       <a href="#help-student">生徒の登録</a>
+      <a href="#help-copy">一覧のコピー</a>
       <a href="#help-sheet">アカウントシート</a>
       <a href="#help-excel">Excelでまとめて登録</a>
       <a href="#help-password">パスワード</a>
@@ -854,6 +855,18 @@
         <li>Google以外の学習サービスは「+ サービスを追加」で、項目も自由に増やせます。</li>
         <li>一覧の上の切り替えで、在籍中/転出・卒業/端末の状態/名前・写真の掲載ごとに表示を絞り込めます。検索欄では氏名・ふりがな・クラス・番号・IDで探せます。</li>
         <li>転出したときは、削除せずに「在籍状況」を「転出」にしてください(端末の回収やアカウントの停止を確認できるため)。</li>
+      </ul>
+    </section>
+
+    <section id="help-copy">
+      <h3>一覧を選んでコピーする(Excel などへ貼り付け)</h3>
+      <ul>
+        <li>一覧の表は、Excel と同じように<strong>ドラッグで選んで Ctrl+C</strong> でコピーできます(下に出る「コピー」ボタンでも同じです)。「編集する」を押さなくても使えます。</li>
+        <li>見出し(「氏名」など)を押すと、その列を全部選べます。見出しを横にドラッグすると、何列かをまとめて選べます。広い範囲は、始めのセルを押してから、Shift を押しながら終わりのセルを押します。やめるときは Esc です。</li>
+        <li>コピーされるのは、<strong>一覧に表示中の生徒</strong>の、選んだところだけです。1クラス分だけにしたいときは、先に検索欄に「1年2組」のように入れます。見出しの文字や「外字あり」などの印は入りません。</li>
+        <li>「学籍番号の出し方」を<strong>「年・組・番号に分ける」</strong>にすると、年・組・番号が別々の列になります(クラスと出席番号から作ります)。選んだ出し方は、このブラウザに残ります。</li>
+        <li>パスワードもコピーしたいときは、「初期パスワードの列を出す」にチェックを入れます(確認が出ます。画面では伏せ字で、貼り付けると本当のパスワードが入ります)。</li>
+        <li>職員の一覧と、役割分担の表(閲覧のみのとき)も、同じようにコピーできます。</li>
       </ul>
     </section>
 
@@ -1035,5 +1048,6 @@
 <script src="roster.js"></script>
 <script src="guide.js"></script>
 <script src="table-scroll.js"></script>
+<script src="table-copy.js"></script>
 </body>
 </html>

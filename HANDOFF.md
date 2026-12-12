@@ -35,6 +35,7 @@
 | `lib/` | SheetJS 0.18.5(Excelの読み書き。オフラインで動くようローカルに同梱) |
 | `staff.js` | 「職員」「役割分担」の画面と、職員のアカウントシート・回覧用の名簿・職員の Excel。画面の切り替え(`showTab`)もここ。app.js からは `window.AccountManagerStaff`({ load, collect, render, showTab })で呼ばれ、app.js の道具は `window.AccountManager` で受け取る。ファイル先頭に学校ごとの設定(職名の候補と並び順 `JOB_TYPES`、役割の候補、ツリーで係を枠の中に並べる深さ `NEST_FROM_DEPTH`)がある |
 | `table-scroll.js` | 横に長い表・図(`class="scroll-x"` の枠)の上に横スクロールバーを付けて下と連動させ、枠の高さを画面に合わせる(全アプリ共通のルール)。見出し・氏名の列の固定は `style.css` の「表の見出しの固定」(`position: sticky`)。固定する列を変えるときはそこの `nth-child` を直す。印刷では固定を外す |
+| `table-copy.js` | 一覧の表(`class="copy-table"`)を Excel のようにドラッグで選んでコピーする。セルの文字と違うものをコピーさせたいときは `data-copy`、コピーしない列(「操作」。一番右に置く)は見出しに `data-nocopy`。ふだんは文字(タブ区切り)だけを渡し、貼り付け先の書式を変えない。先頭の 0 や日付に見える値があるときだけ、「文字列」指定の HTML の表も渡す。`navigator.clipboard` は `file://` で使えないことがあるので `execCommand("copy")` と `copy` イベントを使う。生徒の一覧の見出しは `renderTable`(app.js)が作る(「学籍番号の出し方」= `numberStyle`・`splitNumber` で列が変わる)。氏名は必ず4列目(左に固定しているため)。「初期パスワードの列を出す」は確認を出してから表示し、開き直すと外れる |
 | `roster.js` | 生徒名簿(印刷・Excel)。形ごとに「表の設計図」(grid: 列の幅・行の高さ・セル・結合)を作り、印刷用の HTML と罫線つきの .xlsx の両方に書き出す。.xlsx は同梱の SheetJS(無料版)では罫線を書けないため、XML を自分で組み立てて `XLSX.CFB`(SheetJS に入っている zip の道具)でまとめている。書式の種類は `STYLES_XML` と `XF` の対応表。担任の名前は staff.js の `homeroomOf` |
 | `sample-data.js` | 「見本で試す」で使う見本の名簿(`window.ACCOUNT_MANAGER_SAMPLE`、架空の生徒のみ。8章「開発メモ」を参照)。アプリの一部なので共有サーバーにも置く |
 | `guide.js` | 画面ガイド(はじめての人向けに、画面の部品を1つずつ枠で囲んで説明する)。説明の文は `GUIDE_STEPS`。アプリの一部なので共有サーバーにも置く |
