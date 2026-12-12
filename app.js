@@ -297,7 +297,7 @@
 
   function matchesSearch(student, query) {
     if (!query) return true;
-    const haystack = [student.name, student.kana || "", student.className, student.number, student.studentNo, student.googleId,
+    const haystack = [student.name, student.kana || "", student.className, student.number, student.studentNo, fourDigitNumber(student), student.googleId,
       // 以前の端末番号でも探せるようにする(「前にこの端末を使っていたのは誰か」を調べるため)
       student.deviceNo, student.deviceSerial, ...deviceHistoryOf(student).map((h) => h.previousNo)]
       .join(" ").toLowerCase();
@@ -383,7 +383,7 @@
     return ` <span class="status-badge history-badge" title="${escapeHtml(title)}">記録${history.length}件</span>`;
   }
 
-  // 学籍番号の出し方(登録のまま/年・組・番号に分ける)。この先生のブラウザに覚えておく
+  // 学籍番号の出し方(年・組・番号の4桁/年・組・番号に分ける)。この先生のブラウザに覚えておく
   const NUMBER_STYLE_KEY = "accountManager.numberStyle";
   const numberStyle = document.getElementById("numberStyle");
   const showPasswordColumn = document.getElementById("showPasswordColumn");
@@ -433,6 +433,17 @@
     };
   }
 
+  /**
+   * 学籍番号を「年・組・番号」の4桁で返す(1年2組3番 = 1203)。クラスと出席番号から作るので、進級・クラス替えをするとその場で新しい番号になる。
+   * 4桁で表せないとき(学年のないクラス・10組以上など)は、登録されている学籍番号をそのまま返す。
+   */
+  function fourDigitNumber(student) {
+    const n = splitNumber(student);
+    return /^[1-9]$/.test(n.year) && /^\d$/.test(n.group) && /^\d{1,2}$/.test(n.number)
+      ? n.year + n.group + n.number.padStart(2, "0")
+      : String(student.studentNo || "");
+  }
+
   function renderTable() {
     renderGaijiStatus();
     const split = numberStyle.value === "split";
@@ -471,7 +482,7 @@
         .join("");
 
       const n = split ? splitNumber(student) : null;
-      const numberCells = split ? [n.year, n.group, n.number] : [student.className, student.number, student.studentNo];
+      const numberCells = split ? [n.year, n.group, n.number] : [student.className, student.number, fourDigitNumber(student)];
 
       // data-copy は、コピーしたときに入れる文字(印などを入れないため。table-copy.js)
       tr.innerHTML = `
