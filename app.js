@@ -388,6 +388,21 @@
   const numberStyle = document.getElementById("numberStyle");
   const showPasswordColumn = document.getElementById("showPasswordColumn");
   try { if (localStorage.getItem(NUMBER_STYLE_KEY) === "split") numberStyle.value = "split"; } catch (e) { /* 覚えられなくても使える */ }
+  // ふりがなの出し方(登録のまま/カタカナ)。一覧の見せ方だけで、登録されているふりがなは変えない
+  const KANA_STYLE_KEY = "accountManager.kanaStyle";
+  const kanaStyle = document.getElementById("kanaStyle");
+  try { if (localStorage.getItem(KANA_STYLE_KEY) === "katakana") kanaStyle.value = "katakana"; } catch (e) { /* 覚えられなくても使える */ }
+  kanaStyle.addEventListener("change", () => {
+    try { localStorage.setItem(KANA_STYLE_KEY, kanaStyle.value); } catch (e) { /* 覚えられなくても使える */ }
+    renderTable();
+  });
+
+  /** ひらがな(と半角カタカナ)を全角カタカナにする。文字コードの差がいつも 0x60 なので、ずらすだけでよい */
+  function toKatakana(text) {
+    return String(text || "").replace(/[\uFF66-\uFF9F]+/g, (t) => t.normalize("NFKC"))
+      .replace(/[ぁ-ゖゝゞ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60));
+  }
+
   showPasswordColumn.checked = false; // 開き直したときは、いつも出さない
 
   numberStyle.addEventListener("change", () => {
@@ -421,11 +436,12 @@
   function renderTable() {
     renderGaijiStatus();
     const split = numberStyle.value === "split";
+    const katakana = kanaStyle.value === "katakana";
     const withPassword = showPasswordColumn.checked;
     // コピーしやすいよう、学籍番号・氏名・ふりがな・性別を隣どうしに並べる。
     // 氏名は、どちらの出し方でも左から4列目にする(style.css で左に固定しているため)
     document.getElementById("studentTableHead").innerHTML =
-      [...(split ? ["年", "組", "番号"] : ["クラス", "出席番号", "学籍番号"]), "氏名", "ふりがな", "性別", "Google ID",
+      [...(split ? ["年", "組", "番号"] : ["クラス", "出席番号", "学籍番号"]), "氏名", katakana ? "フリガナ" : "ふりがな", "性別", "Google ID",
         ...(withPassword ? ["初期パスワード"] : []), "端末", "その他サービス"]
         .map((h) => `<th>${h}</th>`).join("") + "<th data-nocopy>操作</th>";
     const list = sortedFiltered();
@@ -461,7 +477,7 @@
       tr.innerHTML = `
         ${numberCells.map((v) => `<td>${escapeHtml(v || "")}</td>`).join("")}
         <td data-copy="${escapeHtml(student.name)}">${escapeHtml(student.name)}${statusBadge}${gaijiBadge}${publicationBadge}</td>
-        <td>${escapeHtml(student.kana || "")}</td>
+        <td>${escapeHtml(katakana ? toKatakana(student.kana) : student.kana || "")}</td>
         <td>${escapeHtml(student.gender || "")}</td>
         <td>${escapeHtml(student.googleId || "")}</td>
         ${withPassword ? `<td data-copy="${escapeHtml(student.googlePassword || "")}">${student.googlePassword ? SECRET_MASK : ""}</td>` : ""}
