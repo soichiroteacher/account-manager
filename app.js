@@ -3510,6 +3510,22 @@
     downloadBlob,
     /** 生徒の一覧に今表示している生徒(クラス・出席番号の順)。生徒名簿(roster.js)が使う */
     filteredStudents: () => sortedFiltered(),
+    /** ここから下は、新旧学籍番号の対応表(renumber.js)が使う */
+    allStudents: () => students,
+    dataYear: () => mainYear || fiscalYear(),
+    /** その年度のファイルの生徒。フォルダを選んでいればそこから、選んでいなければ <script src> で読む。なければ null */
+    readYearStudents: async (year) => {
+      const doc = dataDir
+        ? await dataDir.getFileHandle(mainFileName(year)).then((h) => readDoc(h), () => null)
+        : await loadScriptDoc(year);
+      return doc && Array.isArray(doc.students) ? doc.students : null;
+    },
+    readStudentsFile: async (file) => {
+      const doc = parseDocText(await file.text());
+      if (!doc || doc.format !== FILE_FORMAT) throw new Error("名簿・アカウント管理のデータファイルではありません。");
+      if (isEncryptedDoc(doc)) throw new Error("以前の形式(パスコード付き)のファイルは、ここでは読めません。");
+      return doc.students || [];
+    },
   };
 
   // ---------- 起動時の処理 ----------

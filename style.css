@@ -1383,7 +1383,7 @@ body.edit-mode .copy-table tr[data-node-id] td { cursor: pointer; }
 /* 左に固定した氏名の列・マウスを乗せた行の色より優先する */
 .copy-table tbody tr td.cell-selected { background: #cfe0fd !important; }
 .copy-bar {
-  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 40;
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60;
   display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 20px); padding: 10px 16px;
   background: #fff; border: 2px solid var(--color-primary); border-radius: 10px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
@@ -1397,3 +1397,9 @@ body.edit-mode .copy-table tr[data-node-id] td { cursor: pointer; }
 
 /* 自動で入る欄(学籍番号・生徒管理番号)は、入力できないことが分かるように灰色にする */
 #fieldStudentNo[readonly], #fieldManageNo[readonly] { background: #f1f5f9; color: #475569; }
+
+/* 新旧学籍番号の対応表(renumber.js) */
+.rn-modal { max-width: 1100px; }
+.rn-controls { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 10px 0; }
+.rn-controls select { font-size: 0.95rem; padding: 6px 8px; }
+#rnTable td, #rnTable th { padding: 7px 10px; }

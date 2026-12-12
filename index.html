@@ -64,6 +64,7 @@
         <button id="btnImportExcel" class="menu-item edit-only">Excel読み込み<small>Excelの名簿を取り込みます(追加・更新/置き換え)</small></button>
         <button id="btnExcelTemplate" class="menu-item edit-only">Excelテンプレート<small>名簿を入力するための空のExcelファイル</small></button>
         <button id="btnStudentRoster" class="menu-item">生徒名簿(印刷・Excel)<small>クラス名簿(チェック欄つき)・全クラス一覧などを印刷・Excel にします</small></button>
+        <button id="btnRenumber" class="menu-item">新旧学籍番号の対応表<small>年度更新・クラス替えの前と後の番号を並べます(ミライシードなどの年度更新に)</small></button>
         <button id="btnGoogleCsv" class="menu-item">Google管理コンソール用CSV<small>アカウントの一括登録に使うファイル</small></button>
       </div>
     </details>
@@ -373,6 +374,36 @@
   </div>
 </div>
 
+<!-- 新旧学籍番号の対応表(renumber.js) -->
+<div id="renumberModal" class="modal-overlay" hidden>
+  <div class="modal rn-modal">
+    <h2>新旧学籍番号の対応表</h2>
+    <p class="modal-help">前の名簿と今の名簿を比べて、生徒ごとに前の学籍番号と新しい学籍番号を並べます。ミライシードなど、ほかのサービスの年度更新で使えます。パスワードは載りません。</p>
+    <p id="rnMessage" role="status"></p>
+    <div class="rn-controls">
+      <button type="button" id="btnRnPick" class="btn btn-small">前の名簿を選ぶ(前の年度のファイル・バックアップ)</button>
+      <span id="rnSource" class="copy-hint"></span>
+    </div>
+    <input type="file" id="rnFile" accept=".js,.json,.dat" hidden>
+    <div id="rnResult" hidden>
+      <div class="rn-controls">
+        <label class="inline-label">番号の出し方
+          <select id="rnStyle"><option value="four">4桁(1203)</option><option value="split">年・組・番号に分ける</option></select></label>
+        <label class="inline-label">載せる生徒
+          <select id="rnKind"><option value="all">全員</option><option value="在校">在校(進級・クラス替え)</option><option value="新しく入った">新しく入った(新入生・転入)</option><option value="卒業">卒業</option><option value="転出など">転出など</option></select></label>
+        <label class="inline-label">並び順
+          <select id="rnOrder"><option value="new">新しい番号の順</option><option value="old">前の番号の順</option></select></label>
+        <button type="button" id="btnRnExcel" class="btn btn-primary">Excelで書き出す</button>
+      </div>
+      <p id="rnWarning" class="field-warning" hidden>在校の生徒の番号が、前の名簿と全員同じです。先に「年度更新」やクラス替えをするか、その前のバックアップを選んでください。</p>
+      <p id="rnCount"></p>
+      <div class="table-wrap scroll-x"><table id="rnTable" class="student-table copy-table"></table></div>
+      <p class="copy-hint">表はドラッグで選び、Ctrl+C でコピーできます(見出しを押すと列全体)。</p>
+    </div>
+    <div class="modal-actions"><button type="button" id="btnRnClose" class="btn">閉じる</button></div>
+  </div>
+</div>
+
 <div id="folderNeededModal" class="modal-overlay" hidden>
   <div class="modal">
     <h2>データのフォルダを選んでください</h2>
@@ -484,6 +515,7 @@
       <ul class="modal-notes">
         <li>クラス替え: 「Excel・CSV」メニューの「Excel書き出し」で書き出したファイルの「クラス」「出席番号」を新しいものに書き換え、「Excel読み込み」→「追加・更新」で取り込みます(生徒管理番号で同じ生徒を見分けるので、その列は消さないでください)。</li>
         <li>新入生: 「Excel・CSV」メニューの「Excelテンプレート」に入力して「Excel読み込み」→「追加・更新」で取り込みます。</li>
+        <li>ほかのサービス(ミライシードなど)の年度更新: クラス替えと新入生の登録が終わったら、「Excel・CSV」メニューの「新旧学籍番号の対応表」で、前の番号と新しい番号を並べた表を出せます。</li>
         <li>卒業生: 一覧の表示を「転出・卒業した生徒」に切り替えると確認できます(Googleアカウントの停止などに使えます)。</li>
         <li>端末の回収: 表示を「端末: 転出・卒業で未返却」にすると、返却がまだの生徒を確認できます。</li>
       </ul>
@@ -980,6 +1012,7 @@
         <li>「まとめて処理 ▼」→「年度更新」で、最上学年を卒業にし、ほかの学年を1つ上げます(例: 1年2組 → 2年2組)。</li>
         <li>クラス替えは、「Excel書き出し」したファイルのクラスと出席番号を書き換えて、「Excel読み込み」→「追加・更新」で取り込みます(生徒管理番号で同じ生徒を見分けるので、その列は消さないでください)。</li>
         <li>新入生は、「Excelテンプレート」に入力して取り込みます(生徒管理番号は空欄のまま。自動で付きます)。<strong>必ず、年度更新のあとに</strong>取り込んでください。</li>
+        <li>ミライシードなど、ほかのサービスの年度更新には、「Excel・CSV ▼」→<strong>「新旧学籍番号の対応表」</strong>を使います。前の年度の番号と新しい番号を生徒ごとに並べた表で、コピーや Excel への書き出しができます。「在校」「新しく入った」「卒業」「転出など」に分けて出せます。年度の途中のクラス替えでは、「前の名簿を選ぶ」で、クラス替えの前のバックアップを選びます。
       </ol>
     </section>
 
@@ -1056,6 +1089,7 @@
 <script src="app.js"></script>
 <script src="staff.js"></script>
 <script src="roster.js"></script>
+<script src="renumber.js"></script>
 <script src="guide.js"></script>
 <script src="table-scroll.js"></script>
 <script src="table-copy.js"></script>
