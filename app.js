@@ -61,8 +61,20 @@
   /** このPCがデータファイルの編集ロックを持っている間だけ true。変更はこの間だけ保存される。 */
   let editMode = false;
 
+  const { studentNoOf: fourDigitNumber, split: splitNumber } = window.StudentNumber;
+  // 入学年度ごとの、生徒管理番号に使った最後の通し番号(生徒を削除しても、同じ番号を使い回さないため)
+  let manageNoSeq = {};
+
+  /** 生徒管理番号のない生徒に番号を付け、学籍番号を今のクラス・出席番号に合わせる(student-number.js)。付けた人数を返す */
+  function updateNumbers() {
+    return StudentNumber.update(students, mainYear || fiscalYear(), manageNoSeq);
+  }
+
+  // 生徒の変更は必ずここを通して保存するので、番号もここでそろえる(追加・編集・年度更新・Excel の読み込み)
   function saveStudents() {
-    if (editMode) scheduleSave();
+    if (!editMode) return;
+    updateNumbers();
+    scheduleSave();
   }
 
   function formatDateTime(ts) {
@@ -297,7 +309,7 @@
 
   function matchesSearch(student, query) {
     if (!query) return true;
-    const haystack = [student.name, student.kana || "", student.className, student.number, student.studentNo, fourDigitNumber(student), student.googleId,
+    const haystack = [student.name, student.kana || "", student.className, student.number, student.manageNo, fourDigitNumber(student), student.googleId,
       // 以前の端末番号でも探せるようにする(「前にこの端末を使っていたのは誰か」を調べるため)
       student.deviceNo, student.deviceSerial, ...deviceHistoryOf(student).map((h) => h.previousNo)]
       .join(" ").toLowerCase();
@@ -417,33 +429,6 @@
     renderTable();
   });
 
-  /**
-   * 年・組・番号に分ける。クラスと出席番号から作り、入っていないときだけ4桁の学籍番号(1年2組3番 = 1203)から補う。
-   * 「1年2組」の形でないクラス(学年のない学級など)は、組にクラス名をそのまま入れる。
-   */
-  function splitNumber(student) {
-    const className = String(student.className || "").normalize("NFKC").trim();
-    const four = String(student.studentNo || "").normalize("NFKC").match(/^([1-9])(\d)(\d{2})$/);
-    const m = className.match(/^(\d+)\s*(?:年|-|の)\s*(.+?)\s*組?$/);
-    const plain = (v) => String(v || "").normalize("NFKC").trim().replace(/^0+(?=\d)/, "");
-    return {
-      year: m ? m[1] : !className && four ? four[1] : "",
-      group: m ? m[2] : className || (four ? four[2] : ""),
-      number: plain(student.number) || (four ? plain(four[3]) : ""),
-    };
-  }
-
-  /**
-   * 学籍番号を「年・組・番号」の4桁で返す(1年2組3番 = 1203)。クラスと出席番号から作るので、進級・クラス替えをするとその場で新しい番号になる。
-   * 4桁で表せないとき(学年のないクラス・10組以上など)は、登録されている学籍番号をそのまま返す。
-   */
-  function fourDigitNumber(student) {
-    const n = splitNumber(student);
-    return /^[1-9]$/.test(n.year) && /^\d$/.test(n.group) && /^\d{1,2}$/.test(n.number)
-      ? n.year + n.group + n.number.padStart(2, "0")
-      : String(student.studentNo || "");
-  }
-
   function renderTable() {
     renderGaijiStatus();
     const split = numberStyle.value === "split";
@@ -541,6 +526,7 @@
   const form = document.getElementById("studentForm");
   const fieldId = document.getElementById("studentId");
   const fieldStudentNo = document.getElementById("fieldStudentNo");
+  const fieldManageNo = document.getElementById("fieldManageNo");
   const fieldName = document.getElementById("fieldName");
   const fieldKana = document.getElementById("fieldKana");
   const fieldGender = document.getElementById("fieldGender");
@@ -552,6 +538,9 @@
   const fieldStatus = document.getElementById("fieldStatus");
   const fieldStatusDate = document.getElementById("fieldStatusDate");
   const fieldStatusNote = document.getElementById("fieldStatusNote");
+
+  fieldClass.addEventListener("input", () => refreshStudentNoField());
+  fieldNumber.addEventListener("input", () => refreshStudentNoField());
 
   function refreshStatusFields() {
     const enrolled = fieldStatus.value === "在籍";
@@ -656,6 +645,7 @@
 
   function openModal(student) {
     form.reset();
+    fieldStudentNo.dataset.auto = ""; // 前に開いた生徒の状態を残さない
     otherServicesList.innerHTML = "";
     renderPublicationFields(student);
     fieldPublicationNote.value = (student && student.publicationNote) || "";
@@ -663,7 +653,8 @@
     if (student) {
       modalTitle.textContent = editMode ? "生徒を編集" : "生徒の詳細";
       fieldId.value = student.id;
-      fieldStudentNo.value = student.studentNo || "";
+      fieldManageNo.value = student.manageNo || "";
+      fieldStudentNo.value = fourDigitNumber(student);
       fieldName.value = student.name;
       fieldKana.value = student.kana || "";
       fieldClass.value = student.className;
@@ -695,7 +686,19 @@
     refreshGooglePasswordMask();
     setFormReadOnly(!editMode);
     modal.hidden = false;
+    refreshStudentNoField();
     if (editMode) fieldName.focus();
+  }
+
+  /** 学籍番号の欄を、入力中のクラス・出席番号に合わせる。4桁で作れないクラスのときだけ、手で入れられるようにする */
+  function refreshStudentNoField() {
+    const auto = StudentNumber.fromSeat({ className: fieldClass.value, number: fieldNumber.value });
+    const wasAuto = fieldStudentNo.dataset.auto === "1";
+    if (auto) fieldStudentNo.value = auto;
+    else if (wasAuto) fieldStudentNo.value = "";
+    fieldStudentNo.dataset.auto = auto ? "1" : "";
+    fieldStudentNo.readOnly = Boolean(auto) || !editMode;
+    fieldManageNo.readOnly = true; // 自動で付く番号なので、いつも見るだけ
   }
 
   /** 閲覧のみのときも同じダイアログを出すが、何も変更できない(パスワードの「表示」ボタンだけは使える)。 */
@@ -837,15 +840,6 @@
       otherServices,
     };
 
-    if (studentData.studentNo) {
-      const dup = students.find((s) => s.id !== studentData.id && s.studentNo === studentData.studentNo);
-      if (dup) {
-        alert(`学籍番号「${studentData.studentNo}」は ${dup.className} ${dup.number}番 ${dup.name} さんに使われています。`);
-        fieldStudentNo.focus();
-        return;
-      }
-    }
-
     const seatDup = isEnrolled(studentData)
       && students.find((s) => s.id !== studentData.id && isEnrolled(s) && studentKey(s) === studentKey(studentData));
     if (seatDup && !confirm(`${studentData.className} ${studentData.number}番には、すでに ${seatDup.name} さんが登録されています。このまま保存しますか？`)) {
@@ -898,7 +892,8 @@
   }
 
   const EXCEL_FIELDS = [
-    { key: "studentNo", header: "学籍番号" },
+    { key: "manageNo", header: "生徒管理番号", aliases: ["管理番号"], parse: (v) => v.normalize("NFKC").trim() },  // 変わらない番号。同じ生徒かを見分ける(2026-12-12)
+    { key: "studentNo", header: "学籍番号", get: (s) => fourDigitNumber(s) },  // 年・組・番号の4桁。クラスと出席番号から作る
     { key: "name", header: "氏名" },
     { key: "kana", header: "ふりがな", aliases: ["フリガナ", "よみがな", "読み仮名"] },  // 定期テストアプリなどが名簿と一緒に読み込む(2026-10-27)
     { key: "className", header: "クラス" },
@@ -1025,8 +1020,10 @@
       [""],
       ["・1行目の見出しは変更しないでください。1行に生徒1人分を入力します。"],
       ["・氏名・クラス・出席番号は必須です。氏名は姓と名の間にスペースを入れてください。"],
-      ["・「追加・更新」で読み込むと、学籍番号が一致する生徒を更新します(学籍番号がない場合は「クラス＋出席番号」で照合)。"],
-      ["・進級・クラス替えのときは、学籍番号を入れたまま新しいクラス・出席番号を入力して読み込むと、まとめて変更できます。"],
+      ["・「追加・更新」で読み込むと、生徒管理番号が同じ生徒を更新します(番号がないときは、クラス・出席番号と氏名が同じ生徒)。それ以外は新しい生徒として追加します。"],
+      ["・生徒管理番号は、アプリが自動で付ける、卒業まで変わらない番号です。新しい生徒は空欄のままにしてください。"],
+      ["・学籍番号は年・組・番号の4桁(例: 1203)です。クラスと出席番号を入れれば、空欄でもアプリが作ります。"],
+      ["・クラス替えのときは、「Excel書き出し」のファイルを使い、生徒管理番号を入れたまま新しいクラス・出席番号を入力して読み込むと、まとめて変更できます。"],
       ["・その他のサービスは「サービス名 - 項目名」の形式の見出しで列を追加できます。例: 英会話 - ID、英会話 - URL"],
       ["・在籍状況は「在籍」「転出」「卒業」のいずれかです(空欄は在籍として扱います)。異動日は 2026/3/31 のように入力します。"],
       ["・端末状態は「使用中」「未配布」「返却済」のいずれかです。故障・修理・交換の記録は、アプリの編集画面で入力します(「書き出しのみ」の列は読み込みません)。"],
@@ -1125,6 +1122,7 @@
 
   function mergeStudent(target, incoming) {
     for (const { key } of EXCEL_FIELDS) {
+      if (key === "manageNo" && target.manageNo) continue; // 一度付けた番号は変えない
       if (incoming[key]) target[key] = incoming[key];
     }
     // 掲載は、Excel に「可」「不可」が入っている項目だけ上書きする(空欄は今の記録を変えない)
@@ -1150,38 +1148,36 @@
     let added = 0;
     let updated = 0;
     let skipped = 0;
+    let skippedConflict = 0;
+    let sameName = [];
 
     if (mode === "replace") {
       const valid = pendingImport.filter((s) => s.name);
       skipped = pendingImport.length - valid.length;
+      valid.forEach(StudentNumber.fillSeat);
+      StudentNumber.inheritNumbers(students, valid);
       students = valid;
       added = valid.length;
     } else {
-      const byNo = new Map(students.filter((s) => s.studentNo).map((s) => [s.studentNo, s]));
-      // 「クラス＋出席番号」は、この読み込みの前の座席で照合する。そうすれば、ファイルの前のほうで
-      // クラス替えがあっても、もともとその座席にいた生徒を見失わない。
-      const byOriginalSeat = new Map(students.filter(isEnrolled).map((s) => [studentKey(s), s]));
-
-      for (const incoming of pendingImport) {
-        let existing = incoming.studentNo ? byNo.get(incoming.studentNo) : null;
-        if (!existing && incoming.className && incoming.number) {
-          const candidate = byOriginalSeat.get(studentKey(incoming));
-          // Class+number is only a fallback: never let it override two different 学籍番号.
-          if (candidate && (!candidate.studentNo || !incoming.studentNo)) existing = candidate;
-        }
-
-        if (existing) {
-          mergeStudent(existing, incoming);
-          if (existing.studentNo) byNo.set(existing.studentNo, existing);
-          updated++;
-        } else if (incoming.name) {
-          students.push(incoming);
-          if (incoming.studentNo) byNo.set(incoming.studentNo, incoming);
-          added++;
+      // どの行がどの生徒かは student-number.js の planMerge が決める(生徒管理番号 → 同じ席で同じ氏名)
+      const plan = StudentNumber.planMerge(students, pendingImport);
+      skipped = plan.skipped;
+      if (plan.conflict.length) {
+        const lines = plan.conflict.slice(0, 10).map(({ target, row }) => `・${target.className} ${target.number}番: 今は ${target.name} → Excel は ${row.name}`);
+        if (plan.conflict.length > 10) lines.push(`・ほか${plan.conflict.length - 10}人`);
+        if (confirm(`Excel に生徒管理番号がなく、同じクラス・出席番号に、氏名の違う生徒がいます(${plan.conflict.length}人)。\n${lines.join("\n")}\n\n`
+          + "同じ生徒の氏名を直したものなら「OK」(今の生徒を更新します)。\n別の生徒なら「キャンセル」(この行は読み込みません。ほかの行は読み込みます)。\n\n"
+          + "新入生の読み込みでこれが出たときは、「キャンセル」を押し、先に「年度更新」をしてください。")) {
+          plan.update.push(...plan.conflict);
         } else {
-          skipped++;
+          skippedConflict = plan.conflict.length;
         }
       }
+      for (const { target, row } of plan.update) mergeStudent(target, row);
+      students.push(...plan.add);
+      updated = plan.update.length;
+      added = plan.add.length;
+      sameName = plan.sameName;
     }
 
     saveStudents();
@@ -1189,6 +1185,10 @@
     const parts = [`追加 ${added}件`];
     if (mode === "merge") parts.push(`更新 ${updated}件`);
     if (skipped) parts.push(`スキップ ${skipped}件(氏名なし)`);
+    if (skippedConflict) parts.push(`読み込まなかった行 ${skippedConflict}件(同じ席に別の生徒)`);
+    const sameNameText = sameName.length
+      ? `\n\n同じ氏名の生徒がすでにいるのに、新しい生徒として追加しました。同じ生徒なら、片方を削除してください。\n${sameName.slice(0, 10).map((x) => `・${x.className} ${x.number}番 ${x.name}`).join("\n")}`
+      : "";
     const conflicts = findSeatConflicts();
     const conflictText = conflicts.length
       ? `\n\n同じクラス・出席番号の生徒が重複しています。確認してください。\n${describeSeatConflicts(conflicts)}`
@@ -1197,7 +1197,7 @@
     const deviceText = deviceConflicts.length
       ? `\n\n同じ端末番号が複数の在籍生徒に登録されています。\n${deviceConflicts.slice(0, 10).map((g) => `・${g[0].deviceNo}: ${g.map((s) => s.name).join("、")}`).join("\n")}`
       : "";
-    alert(`読み込みました: ${parts.join(" / ")}${conflictText}${deviceText}`);
+    alert(`読み込みました: ${parts.join(" / ")}${conflictText}${sameNameText}${deviceText}`);
   }
 
   const importGaijiWarning = document.getElementById("importGaijiWarning");
@@ -1293,7 +1293,7 @@
           if (value) student.publication[col.item.id] = value;
         }
 
-        if (!student.name && !student.studentNo && !(student.className && student.number)) continue;
+        if (!student.name && !student.manageNo && !student.studentNo && !(student.className && student.number)) continue;
         importedStudents.push(student);
       }
 
@@ -1997,7 +1997,7 @@
       if (googleCsvIssues(s, pattern).length) continue;
       const { last, first } = splitName(s.name);
       lines.push([
-        first, last, s.googleId, s.googlePassword, orgUnitFor(s, pattern), s.studentNo || "",
+        first, last, s.googleId, s.googlePassword, orgUnitFor(s, pattern), s.manageNo || fourDigitNumber(s),
         gcsvChangePw.checked ? "TRUE" : "FALSE",
       ].map(csvCell).join(","));
     }
@@ -2266,7 +2266,7 @@
   }
 
   function collectSettings() {
-    return { sheetLayout, sheetOptions, passwordRules, googleCsvOptions, idleMinutes, publicationItems };
+    return { sheetLayout, sheetOptions, passwordRules, googleCsvOptions, idleMinutes, publicationItems, manageNoSeq };
   }
 
   function applySettings(settings) {
@@ -2278,6 +2278,7 @@
     // 編集中の印は15分で期限切れになるため、自動で編集を終える時間は15分まで(以前の30分は15分として読む)
     idleMinutes = settings.idleMinutes === 30 ? 15 : [5, 10, 15].includes(settings.idleMinutes) ? settings.idleMinutes : 10;
     loadPublicationItems(settings.publicationItems);
+    manageNoSeq = { ...(settings.manageNoSeq || {}) };
     renderPublicationFilterOptions();
   }
 
@@ -2861,13 +2862,14 @@
 
   /** その日のバックアップがまだなければ取る */
   async function ensureDailyBackup() {
-    if (!dataDir || !mainHandle) return;
+    if (!dataDir || !mainHandle) return false;
     const dir = await getBackupDir(true);
     const prefix = `${APP_FILE_NAME}_${mainYear}年度_バックアップ_${todayString()}_`;
     for await (const name of dir.keys()) {
-      if (name.startsWith(prefix)) return;
+      if (name.startsWith(prefix)) return false;
     }
     await writeBackup();
+    return true;
   }
 
   /** 「バックアップ」フォルダにある、このアプリのバックアップの数(フォルダがなければ 0) */
@@ -2957,6 +2959,12 @@
     if (!(await backupOrAsk("置き換えます"))) return;
     try {
       const now = new Date().toISOString();
+      // 番号を付ける前のバックアップに戻しても、同じ生徒の生徒管理番号が変わらないよう、今の本体の番号を引き継ぐ
+      const mainNos = new Map((mainDoc.students || []).filter((s) => s.manageNo).map((s) => [s.id, s.manageNo]));
+      const taken = new Set(students.map((s) => s.manageNo).filter(Boolean));
+      for (const s of students) if (!s.manageNo && mainNos.has(s.id) && !taken.has(mainNos.get(s.id))) s.manageNo = mainNos.get(s.id);
+      const mainSeq = (mainDoc.settings && mainDoc.settings.manageNoSeq) || {};
+      for (const y of Object.keys(mainSeq)) manageNoSeq[y] = Math.max(manageNoSeq[y] || 0, mainSeq[y]);
       // 戻したことも「編集の記録」に残す(だれが・いつ)
       const log = normalizeEditLog(mainDoc.editLog);
       log.unshift({ by: name, start: now, end: now });
@@ -3027,6 +3035,10 @@
       if (!(await backupOrAsk("作ります"))) return;
       // 暗号化された以前の形式はここでは読めないので、開いている内容(復号済み)を使う
       const payload = isEncryptedDoc(src) ? currentPayload() : await decodeDoc(src);
+      // 進級させる前のクラスで番号を付ける(入学年度を正しく数えるため)
+      payload.settings = payload.settings || {};
+      payload.settings.manageNoSeq = { ...(payload.settings.manageNoSeq || {}) };
+      StudentNumber.update(payload.students || [], mainYear, payload.settings.manageNoSeq);
       const handle = await dataDir.getFileHandle(newName, { create: true });
       await writeNewFile(handle, buildDoc(payload, new Date().toISOString(), { active: false }, []));
     } catch (err) {
@@ -3089,7 +3101,9 @@
     }
     // 共通ルール: 編集を始めるとき、その日のバックアップがまだなければ取る(編集を始める前の状態を残す)
     try {
-      await ensureDailyBackup();
+      const madeToday = await ensureDailyBackup();
+      // はじめて生徒管理番号を付けるときは、その前の状態を必ず残す(今日のバックアップがもうあっても、もう1つ取る)
+      if (!madeToday && dataDir && mainHandle && (doc.students || []).some((s) => !s.manageNo)) await writeBackup();
     } catch (err) {
       if (!confirm(`今日のバックアップを取れませんでした。\n${err.message}\n\nバックアップなしで編集を始めますか？`)) return;
     }
@@ -3108,12 +3122,16 @@
       return;
     }
     editMode = true;
+    const numbered = updateNumbers();
     applyModeUI();
     try {
       await flushSave({ takeOver: true });
     } catch (err) {
       handleSaveError(err);
       return;
+    }
+    if (numbered) {
+      alert(`${numbered}人に「生徒管理番号」を付けました。\n卒業まで変わらない番号で、Excel の読み込みなどで同じ生徒かを見分けるのに使います。学籍番号(年・組・番号の4桁)とは別のもので、入力する必要はありません。`);
     }
     if (wasEncrypted) {
       alert("データファイルを新しい形式(パスコードなし)で保存し直しました。\n次からは、パスコードを入力せずに開けます。");
@@ -3472,6 +3490,8 @@
   window.AccountManager = {
     escapeHtml,
     generateId,
+    /** 学籍番号(年・組・番号の4桁) */
+    studentNoOf: fourDigitNumber,
     generatePassword: () => generatePassword(),
     todayString,
     hasGaiji,

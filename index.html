@@ -228,7 +228,8 @@
 
       <fieldset>
         <legend>基本情報</legend>
-        <label>学籍番号(進級・クラス替えしても変わらない番号) <input type="text" id="fieldStudentNo" placeholder="例: 2026001"></label>
+        <label>学籍番号(年・組・番号の4桁。クラスと出席番号から自動で入ります) <input type="text" id="fieldStudentNo" placeholder="クラスと出席番号を入れると出ます"></label>
+        <label>生徒管理番号(卒業まで変わらない番号。自動で付きます) <input type="text" id="fieldManageNo" readonly tabindex="-1" placeholder="保存すると自動で付きます"></label>
         <label>氏名(姓と名の間にスペース) <input type="text" id="fieldName" placeholder="例: 山田 太郎" required></label>
         <label>ふりがな(ひらがな。姓と名の間にスペース) <input type="text" id="fieldKana" placeholder="例: やまだ たろう"></label>
         <p id="nameGaijiWarning" class="field-warning" hidden>独自の外字が含まれています。外字を登録していないPCや印刷では「□」になることがあります。できるだけ通常の漢字(例: 髙・﨑・𠮷)を使ってください。</p>
@@ -359,7 +360,7 @@
     <div id="importGaijiWarning" class="import-gaiji-warning" hidden></div>
     <label class="radio-row">
       <input type="radio" name="importMode" value="merge" checked>
-      <span><strong>追加・更新</strong><br>学籍番号(ない場合はクラス＋出席番号)が一致する生徒は更新し、それ以外は追加します。空欄のセルは既存の値を変更しません。進級・クラス替えもこの方法で反映できます。</span>
+      <span><strong>追加・更新</strong><br>生徒管理番号が同じ生徒(番号がないときは、クラス・出席番号と氏名が同じ生徒)は更新し、それ以外は追加します。空欄のセルは既存の値を変更しません。進級・クラス替えもこの方法で反映できます。</span>
     </label>
     <label class="radio-row">
       <input type="radio" name="importMode" value="replace">
@@ -481,7 +482,7 @@
     <fieldset>
       <legend>3. このあとの作業</legend>
       <ul class="modal-notes">
-        <li>クラス替え: 「Excel・CSV」メニューの「Excel書き出し」で書き出したファイルの「クラス」「出席番号」を新しいものに書き換え、「Excel読み込み」→「追加・更新」で取り込みます(学籍番号で照合されます)。</li>
+        <li>クラス替え: 「Excel・CSV」メニューの「Excel書き出し」で書き出したファイルの「クラス」「出席番号」を新しいものに書き換え、「Excel読み込み」→「追加・更新」で取り込みます(生徒管理番号で同じ生徒を見分けるので、その列は消さないでください)。</li>
         <li>新入生: 「Excel・CSV」メニューの「Excelテンプレート」に入力して「Excel読み込み」→「追加・更新」で取り込みます。</li>
         <li>卒業生: 一覧の表示を「転出・卒業した生徒」に切り替えると確認できます(Googleアカウントの停止などに使えます)。</li>
         <li>端末の回収: 表示を「端末: 転出・卒業で未返却」にすると、返却がまだの生徒を確認できます。</li>
@@ -857,7 +858,8 @@
       <h3>生徒の登録</h3>
       <ul>
         <li>「生徒を追加」で1人ずつ登録します。氏名は姓と名の間にスペースを入れてください。</li>
-        <li><strong>学籍番号</strong>は、進級・クラス替えしても変わらない番号です。Excelで取り込むときの照合に使うので、できるだけ入れてください。</li>
+        <li><strong>学籍番号</strong>は、年・組・番号の4桁です(1年2組3番なら 1203)。クラスと出席番号から自動で作るので、入力は要りません。進級・クラス替えをすると、新しい番号に変わります。</li>
+        <li><strong>生徒管理番号</strong>は、卒業まで変わらない、生徒一人ひとりの番号です(例: 2026001。入学年度+通し番号)。登録すると自動で付きます。Excelの読み込みや定期テスト運営で、同じ生徒かを見分けるのに使います。「詳細」で見られます。</li>
         <li>Google以外の学習サービスは「+ サービスを追加」で、項目も自由に増やせます。</li>
         <li>一覧の上の切り替えで、在籍中/転出・卒業/端末の状態/名前・写真の掲載ごとに表示を絞り込めます。検索欄では氏名・ふりがな・クラス・番号・IDで探せます。</li>
         <li>転出したときは、削除せずに「在籍状況」を「転出」にしてください(端末の回収やアカウントの停止を確認できるため)。</li>
@@ -895,7 +897,7 @@
         <li>Excelで入力・修正して保存します。</li>
         <li>「Excel・CSV ▼」→「Excel読み込み」でそのファイルを選びます(CSV ファイルも選べます)。
           <ul>
-            <li><strong>追加・更新</strong>: 学籍番号(ない場合はクラス＋出席番号)が同じ生徒は更新し、それ以外は追加します。空欄のセルは今の内容を変えません。</li>
+            <li><strong>追加・更新</strong>: 生徒管理番号が同じ生徒(番号がないときは、クラス・出席番号と氏名が同じ生徒)は更新し、それ以外は追加します。空欄のセルは今の内容を変えません。</li>
             <li><strong>すべて置き換え</strong>: 今の名簿を消して、Excelの内容にします。</li>
           </ul>
         </li>
@@ -976,8 +978,8 @@
       <ol>
         <li>画面の上の「○○年度のファイルを作る」で、新しい年度のファイルを作ります(前の年度のファイルは残ります)。</li>
         <li>「まとめて処理 ▼」→「年度更新」で、最上学年を卒業にし、ほかの学年を1つ上げます(例: 1年2組 → 2年2組)。</li>
-        <li>クラス替えは、「Excel書き出し」したファイルのクラスと出席番号を書き換えて、「Excel読み込み」→「追加・更新」で取り込みます(学籍番号で照合します)。</li>
-        <li>新入生は、「Excelテンプレート」に入力して取り込みます。</li>
+        <li>クラス替えは、「Excel書き出し」したファイルのクラスと出席番号を書き換えて、「Excel読み込み」→「追加・更新」で取り込みます(生徒管理番号で同じ生徒を見分けるので、その列は消さないでください)。</li>
+        <li>新入生は、「Excelテンプレート」に入力して取り込みます(生徒管理番号は空欄のまま。自動で付きます)。<strong>必ず、年度更新のあとに</strong>取り込んでください。</li>
       </ol>
     </section>
 
@@ -1050,6 +1052,7 @@
 <script src="lib/xlsx.full.min.js"></script>
 <script src="crypto.js"></script>
 <script src="sample-data.js"></script>
+<script src="student-number.js"></script>
 <script src="app.js"></script>
 <script src="staff.js"></script>
 <script src="roster.js"></script>

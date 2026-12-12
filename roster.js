@@ -226,7 +226,7 @@
         { h: "氏名", w: 15, s: "cellL", get: (s) => s.name },
         ...(opt.kana ? [{ h: "ふりがな", w: 18, s: "cellL", get: (s) => s.kana || "" }] : []),
         ...(opt.gender ? [{ h: "性別", w: 4.5, s: "cellC", get: (s) => s.gender || "" }] : []),
-        ...(opt.studentNo ? [{ h: "学籍番号", w: 11, s: "cellC", get: (s) => s.studentNo || "" }] : []),
+        ...(opt.studentNo ? [{ h: "学籍番号", w: 11, s: "cellC", get: (s) => A.studentNoOf(s) }] : []),
         ...(opt.googleId ? [{ h: "Google ID", w: 28, s: "cellL", get: (s) => s.googleId || "" }] : []),
         ...(opt.device ? [{ h: "端末番号", w: 11, s: "cellC", get: (s) => s.deviceNo || "" }] : []),
         ...opt.blanks.map((b) => ({ h: b, w: 9, s: "blank", get: () => "" })),

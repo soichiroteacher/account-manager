@@ -1394,3 +1394,6 @@ body.edit-mode .copy-table tr[data-node-id] td { cursor: pointer; }
 @media print {
   .copy-table tbody tr td.cell-selected { background: none !important; }
 }
+
+/* 自動で入る欄(学籍番号・生徒管理番号)は、入力できないことが分かるように灰色にする */
+#fieldStudentNo[readonly], #fieldManageNo[readonly] { background: #f1f5f9; color: #475569; }
